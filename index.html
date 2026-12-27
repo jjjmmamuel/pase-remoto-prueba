@@ -1,0 +1,45 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Pase · Registro de prueba</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4f1;color:#163930;font:16px/1.5 system-ui}header{background:#103f37;color:white;padding:18px 6%;display:flex;align-items:center;gap:18px}b{font-size:24px;letter-spacing:-1px}small{letter-spacing:2px;color:#c5efa4}main{max-width:660px;margin:5vh auto;padding:0 18px}h1{font-size:32px;line-height:1.1;letter-spacing:-1px}section{border:1px solid #d6dfda;background:white;padding:24px;border-radius:14px}p{color:#475e56}label{display:block;font-size:14px;font-weight:600;margin-bottom:16px}input,button{font:inherit;border-radius:7px;padding:12px;width:100%;margin-top:5px}input{font-size:16px;border:1px solid #adbfba}input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#126552;margin-right:9px}button{cursor:pointer;color:white;background:#126552;border:0;font-weight:600}button:disabled{opacity:.5}#sample{background:white;color:#126552;border:1px solid #126552;margin-bottom:20px}output{display:block;font-weight:600;margin-top:15px}#notice{border-left:4px solid #d7a643;padding-left:13px}a{color:#126552}
+</style>
+<header><b>Pase</b><small>ACREDITACIONES</small></header>
+<main><h1>Registro de prueba</h1><p id="notice">Usa datos ficticios. El DNI debe empezar con 00 y el correo debe terminar en @example.org. El organizador recibirá la respuesta en su buzón privado.</p>
+<section><form hidden autocomplete="off"><button id="sample" type="button">Rellenar con datos de ejemplo</button><div id="fields"></div><button id="send">Enviar registro</button></form><output role="status" id="status">Buscando invitación…</output></section></main>
+
+<script>
+const $=id=>document.getElementById(id),form=document.querySelector('form'),say=t=>$('status').textContent=t
+const [id,key]=location.hash.slice(1).split('.')
+let inputs=[]
+async function api(action,values){
+ const r=await fetch('https://script.google.com/macros/s/'+id+'/exec',{method:'POST',credentials:'omit',body:JSON.stringify({action,key,values}),signal:AbortSignal.timeout(30000)})
+ return r.json()
+}
+function render(headers,types){
+ form.hidden=false;say('');$('fields').replaceChildren();inputs=[]
+ headers.forEach((name,i)=>{
+ if(i===5)return
+ const l=document.createElement('label'),x=document.createElement('input')
+ l.textContent=name+(i>=6?' (opcional)':'')
+ x.type=types[i]==='checkbox'?'checkbox':i===3?'email':'text'
+ if(i===3)x.pattern='[A-Za-z0-9_]+@example[.]org';x.required=i<5;x.maxLength=200
+ if(i===0){x.pattern='00[0-9]{6}';x.inputMode='numeric';x.maxLength=8;x.placeholder='8 dígitos'}
+ if(x.type==='checkbox')l.prepend(x);else l.append(x)
+ inputs.push(x);$('fields').append(l)
+ })
+}
+$('sample').onclick=()=>{
+ const n=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0')
+ inputs.forEach((x,i)=>{if(x.type==='checkbox')x.checked=true;else x.value=['00'+n,'Prueba','Ana','prueba'+n+'@example.org','Participante'][i]||'Ejemplo'})
+}
+form.onsubmit=async e=>{
+ e.preventDefault();$('send').disabled=true;say('Enviando al buzón…')
+ try{
+ const result=await api('send',inputs.map(x=>x.type==='checkbox'?(x.checked?'Sí':'No'):x.value.trim()))
+ if(!result.ok)throw Error()
+ form.reset();form.hidden=true;say('¡Recibido! Tu registro quedó pendiente de sincronización con Excel.')
+ }catch{say('Sin confirmación. Verifica los datos o consulta al organizador antes de reintentar.');$('send').disabled=false}
+}
+if(!/^[\w-]{20,}$/.test(id)||!/^[a-f0-9]{64}$/.test(key))say('Abre el enlace completo de invitación que te envió el organizador.')
+else api('open').then(r=>{if(r.ok)render(r.headers,r.types);else say('Invitación usada, vencida o inválida.')}).catch(()=>say('No se pudo conectar al buzón. Vuelve a abrir la invitación.'))
+</script></html>
+
